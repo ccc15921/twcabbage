@@ -802,3 +802,19 @@ a.tk-card.ev-post:hover { border-color: var(--pink); }
 .tk-limit { background: transparent; border: 1px dashed var(--line); font-weight: 500; color: var(--ink-soft); }
 .hero .lead:has(+ .lead-must) { margin-bottom: 0; }
 .hero .lead.lead-must { margin-top: 4px; font-weight: 800; }
+
+/* 管理頁：票況彙整 */
+.sum { margin-bottom: 28px; }
+.sum .ad-tools .log-h, .adpage > div > .ad-tools .log-h { margin: 0; }
+.sum-note { margin: 0 0 12px; font-size: .82rem; }
+.sum-ev { margin-bottom: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.sum-ev h3 { margin: 0 0 10px; font-family: var(--font-round); font-size: 1.05rem; color: var(--accent-text); }
+.sum-ev h4 { margin: 14px 0 6px; font-size: .92rem; }
+.sum-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.sum-tile { flex: 1 1 120px; padding: 8px 12px; border-radius: 12px; background: var(--pink-faint); }
+.sum-tile b { display: block; font-size: 1.3rem; font-family: var(--font-round); color: var(--accent-text); }
+.sum-tile span { font-size: .78rem; color: var(--ink-soft); }
+.sum-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.sum-table th, .sum-table td { padding: 5px 8px; border-bottom: 1px dashed var(--line); text-align: left; }
+.sum-table th { color: var(--ink-soft); font-weight: 700; }
+.sum-table td.n, .sum-table th.n { text-align: right; white-space: nowrap; }

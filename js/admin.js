@@ -1,4 +1,4 @@
-/* 票務管理頁：列出被檢舉的投稿，管理員可恢復、隱藏、刪除。
+﻿/* 票務管理頁：列出被檢舉的投稿，管理員可恢復、隱藏、刪除。
  * 所有動作走 supabase/003_ticket_admin.sql 的函式，函式內會檢查管理員身分。
  */
 (function () {
@@ -11,7 +11,7 @@
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-  let client = null, posts = [], busy = false;
+  let client = null, posts = [], summary = [], busy = false;
 
   function setState(text) {
     $('#ad-state').hidden = !text;
@@ -52,6 +52,68 @@
     </article>`;
   }
 
+  /* ---------- 票況彙整（不含任何暱稱、聯絡方式、備註） ---------- */
+  const EVENTS = [['ayafubumi', '百花繚乱あやふぶみ 演唱會'], ['expo2027', 'Hololive EXPO/FES 2027']];
+  const KIND_ORDER = [['give', '正在轉讓（讓票）'], ['want', '正在徵求（徵票）'], ['exchange', '正在換票']];
+  const PLAT = { zaiko: 'ZAIKO', lawson: 'Lawson', any: '平台不限' };
+  const specLabel = (se, z, pl) => [
+    String(se || '').split(',').filter(Boolean).map(v => v.replace(/_/g, ' ')).join('／'),
+    z ? (z === 'any' ? '不限區' : z + ' 區') : '', PLAT[pl] || ''].filter(Boolean).join(' ');
+
+  // 回傳 { 活動id: { give|want|exchange: { rows: [{label, posts, qty}], posts, qty } } }
+  function buildSummary() {
+    const out = {};
+    summary.forEach(r => {
+      const ev = (out[r.event] = out[r.event] || {});
+      const k = (ev[r.kind] = ev[r.kind] || { map: new Map(), posts: 0, qty: 0 });
+      const have = specLabel(r.session, r.seat, r.platform), want = specLabel(r.want_session, r.want_seat, r.want_platform);
+      const label = r.kind === 'give' ? have : r.kind === 'want' ? want : `${have}　⇄　${want}`;
+      const row = k.map.get(label) || { label, posts: 0, qty: 0 };
+      row.posts += r.posts; row.qty += r.qty;
+      k.map.set(label, row);
+      k.posts += r.posts; k.qty += r.qty;
+    });
+    Object.values(out).forEach(ev => Object.values(ev).forEach(k => {
+      k.rows = [...k.map.values()].sort((a, b) => b.qty - a.qty || a.label.localeCompare(b.label));
+    }));
+    return out;
+  }
+
+  function renderSummary() {
+    const data = buildSummary();
+    $('#sum-body').innerHTML = EVENTS.map(([id, name]) => {
+      const ev = data[id] || {};
+      const tiles = KIND_ORDER.map(([k, t]) => `<div class="sum-tile"><b>${(ev[k] || {}).qty || 0} 張</b><span>${esc(t)}・${(ev[k] || {}).posts || 0} 篇</span></div>`).join('');
+      const tables = KIND_ORDER.filter(([k]) => ev[k]).map(([k, t]) => `<h4>${esc(t)}</h4>
+        <table class="sum-table"><thead><tr><th>${k === 'exchange' ? '我有的票 ⇄ 想換的票' : '票種'}</th><th class="n">篇數</th><th class="n">張數</th></tr></thead><tbody>${
+          ev[k].rows.map(r => `<tr><td>${esc(r.label)}</td><td class="n">${r.posts}</td><td class="n">${r.qty}</td></tr>`).join('')}</tbody></table>`).join('');
+      return `<div class="sum-ev"><h3>${esc(name)}</h3><div class="sum-tiles">${tiles}</div>${tables || '<p class="muted">目前沒有進行中的投稿。</p>'}</div>`;
+    }).join('');
+  }
+
+  function summaryText() {
+    const data = buildSummary(), d = new Date();
+    const lines = [`【票況彙整】${fmt(d.toISOString())}`];
+    EVENTS.forEach(([id, name]) => {
+      const ev = data[id] || {};
+      lines.push('', `■ ${name}`);
+      if (!KIND_ORDER.some(([k]) => ev[k])) { lines.push('目前沒有進行中的投稿'); return; }
+      KIND_ORDER.forEach(([k, t]) => {
+        if (!ev[k]) return;
+        lines.push(`${t}：共 ${ev[k].qty} 張（${ev[k].posts} 篇）`);
+        ev[k].rows.forEach(r => lines.push(`  ・${r.label}　${r.qty} 張（${r.posts} 篇）`));
+      });
+    });
+    return lines.join('\n');
+  }
+
+  async function copySummary() {
+    const text = summaryText(), b = $('#sum-copy');
+    try { await navigator.clipboard.writeText(text); b.textContent = '已複製 ✓'; }
+    catch (e) { window.prompt('請手動複製：', text); }
+    setTimeout(() => { b.textContent = '複製文字'; }, 1500);
+  }
+
   function render() {
     $('#ad-count').textContent = `${posts.length} 篇被檢舉的投稿`;
     $('#ad-list').innerHTML = posts.length ? posts.map(cardHtml).join('') : '<p class="state">目前沒有被檢舉的投稿 🎉</p>';
@@ -68,6 +130,9 @@
     if (error) { console.warn('[admin]', error); setState('讀取失敗，請稍後再試。'); return; }
     posts = data || [];
     setState('');
+    const sm = await client.rpc('ticket_admin_summary');
+    if (sm.error) { console.warn('[admin]', sm.error); summary = []; $('#sum-body').innerHTML = '<p class="state">票況彙整讀取失敗，請確認已執行 supabase/008_admin_summary.sql。</p>'; }
+    else { summary = sm.data || []; renderSummary(); }
     render();
   }
 
@@ -115,6 +180,7 @@
 
   $('#ad-list').addEventListener('click', onClick);
   $('#ad-reload').addEventListener('click', load);
+  $('#sum-copy').addEventListener('click', copySummary);
 
   if (window.MioCloud) {
     window.MioCloud.init({ books: {} });

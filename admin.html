@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;800&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261127h">
+  <link rel="stylesheet" href="css/style.css?v=20261130b">
 </head>
 <body>
   <header class="site-header">
@@ -33,14 +33,25 @@
     <div class="hero">
       <p class="eyebrow">ADMIN</p>
       <h1>票務管理</h1>
-      <p class="lead">處理被檢舉的投稿。只有管理員看得到內容。</p>
+      <p class="lead">票況彙整與被檢舉投稿的處理。只有管理員看得到內容。</p>
     </div>
   </header>
 
   <main class="adpage">
     <p class="state" id="ad-state">讀取中…</p>
     <div id="ad-body" hidden>
+      <section class="sum" aria-labelledby="sum-h">
+        <div class="ad-tools">
+          <h2 class="log-h" id="sum-h">票況彙整</h2>
+          <span>
+            <button type="button" class="btn ghost small" id="sum-copy">複製文字</button>
+          </span>
+        </div>
+        <p class="muted sum-note">只統計進行中且未被隱藏的投稿；不含暱稱、聯絡方式與備註，可直接對外提供。</p>
+        <div id="sum-body"></div>
+      </section>
       <div class="ad-tools">
+        <h2 class="log-h">被檢舉的投稿</h2>
         <span id="ad-count"></span>
         <button type="button" class="btn ghost small" id="ad-reload">重新整理</button>
       </div>
@@ -50,6 +61,6 @@
 
   <script src="js/vendor/supabase.js"></script>
   <script src="js/cloud.js?v=20261027a"></script>
-  <script src="js/admin.js?v=20261130a"></script>
+  <script src="js/admin.js?v=20261130b"></script>
 </body>
 </html>
