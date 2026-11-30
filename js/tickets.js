@@ -60,6 +60,8 @@
       'it.nick': '暱稱（最多 24 字）', 'it.contact': '聯絡方式', 'it.msg': '想說的話（選填，最多 100 字，例：我有 Day1 S 區可以換）',
       'it.send': '送出意願', 'it.sending': '送出中…', 'it.ok': '已登記，投稿者會自行與你聯絡。', 'it.failed': '登記失敗，請稍後再試。',
       'it.closed': '這篇已完成或暫時隱藏，無法登記。', 'it.limit': '你登記的意願已達上限（30 筆），請先撤回舊的。', 'it.full': '這篇收到的意願已達上限。',
+      'lim.post': n => `每個帳號最多同時 10 篇投稿（所有活動合計，已完成的也計入，請先刪除舊的）。${n == null ? '' : `你目前有 ${n} / 10 篇。`}`,
+      'lim.int': n => `每個帳號在每個活動最多同時登記 30 筆意願（只計進行中的貼文，已完成的不計），每篇貼文最多收 50 筆。你在這個活動目前已登記 ${n} / 30 筆。`,
       'it.cancelFailed': '撤回失敗，請稍後再試。', 'it.agree': '我已閱讀並同意以上免責聲明',
       'f.status': '狀態', 'chip.hidedone': '只顯示未完成（隱藏已完成）', 'card.done': '已完成', 'card.markDone': '標記為已完成', 'card.reopen': '重新開放',
       'card.edit': '修改', 'card.delete': '刪除', 'card.mine': '我的',
@@ -113,6 +115,8 @@
       'it.nick': 'ニックネーム（24文字まで）', 'it.contact': '連絡先', 'it.msg': 'ひとこと（任意・100文字まで 例：Day1 S席と交換できます）',
       'it.send': '希望を送る', 'it.sending': '送信中…', 'it.ok': '登録しました。投稿者からの連絡をお待ちください。', 'it.failed': '登録に失敗しました。しばらくしてからお試しください。',
       'it.closed': 'この投稿は完了または非表示のため登録できません。', 'it.limit': '希望登録の上限（30件）に達しています。古いものを取り消してください。', 'it.full': 'この投稿の希望登録が上限に達しました。',
+      'lim.post': n => `1アカウントにつき同時に10件まで投稿できます（全イベント合計・完了済みも含む。古い投稿は削除してください）。${n == null ? '' : `現在 ${n} / 10 件です。`}`,
+      'lim.int': n => `希望登録は1アカウント・1イベントにつき同時に30件まで（進行中の投稿のみ対象、完了済みは対象外）、1投稿あたり50件までです。このイベントでの登録は現在 ${n} / 30 件です。`,
       'it.cancelFailed': '取り消しに失敗しました。しばらくしてからお試しください。', 'it.agree': '上記の免責事項を読み、同意します',
       'f.status': '状態', 'chip.hidedone': '未完了のみ表示（完了を隠す）', 'card.done': '完了', 'card.markDone': '完了にする', 'card.reopen': '再び募集する',
       'card.edit': '修正', 'card.delete': '削除', 'card.mine': '自分',
@@ -144,7 +148,7 @@
   let lang = detectLang();
   const t = (k, ...a) => { const v = I18N[lang][k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
 
-  const state = { posts: [], contacts: {}, interests: [], reported: new Set(), interesting: null, reporting: null, user: null, filter: 'all', day: 'all', hideDone: localStorage.getItem('mio-ticket-hidedone') === '1', editing: null, loaded: false, failed: false };
+  const state = { posts: [], postCount: null, contacts: {}, interests: [], reported: new Set(), interesting: null, reporting: null, user: null, filter: 'all', day: 'all', hideDone: localStorage.getItem('mio-ticket-hidedone') === '1', editing: null, loaded: false, failed: false };
   let client = null;
 
   /* ---------------- 資料 ---------------- */
@@ -155,16 +159,18 @@
     if (error) { console.warn('[tickets] load failed', error); state.failed = true; }
     else { state.failed = false; state.posts = data || []; }
     state.loaded = true;
-    state.reported = new Set(); state.contacts = {}; state.interests = [];
+    state.reported = new Set(); state.contacts = {}; state.interests = []; state.postCount = null;
     if (state.user) {
-      const [r, c, it] = await Promise.all([
+      const [r, c, pc, it] = await Promise.all([
         client.from('ticket_reports').select('post_id'),
         client.rpc('ticket_my_contacts'),                    // 自己貼文的聯絡方式（別人的讀不到）
+        client.from('ticket_posts').select('id', { count: 'exact', head: true }).eq('user_id', state.user.id),   // 自己所有活動的投稿數（限制提醒用）
         client.from('ticket_interests').select('id,post_id,user_id,nickname,contact,message,created_at').order('created_at'),  // RLS：只回傳自己登記的＋自己貼文收到的
       ]);
       if (!r.error) state.reported = new Set((r.data || []).map(x => x.post_id));
       if (!c.error) (c.data || []).forEach(x => { state.contacts[x.id] = x.contact; });
       if (!it.error) state.interests = it.data || [];
+      state.postCount = pc.error ? null : pc.count;
     }
     render();
   }
@@ -228,7 +234,19 @@
     </article>`;
   }
 
+  // 投稿數量、意願登記數量的限制提醒
+  function syncLimitNotes() {
+    const a = $('#tk-limit'), b = $('#it-limit');
+    if (a) a.textContent = t('lim.post', state.postCount);
+    if (b) {
+      const open = new Set(state.posts.filter(p => p.status === 'open').map(p => p.id));
+      const n = state.user ? state.interests.filter(i => i.user_id === state.user.id && open.has(i.post_id)).length : 0;
+      b.textContent = t('lim.int', n);
+    }
+  }
+
   function render() {
+    syncLimitNotes();
     const box = $('#tk-list');
     if (!state.loaded && !state.failed) { box.innerHTML = `<p class="state">${esc(t('loading'))}</p>`; return; }
     if (state.failed) {
@@ -485,6 +503,7 @@
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
     document.querySelectorAll('.lang-switch button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    syncLimitNotes();
     $('#tk-form-title').textContent = state.editing ? t('form.edit') : t('form.title');
     $('#tk-submit').textContent = state.editing ? t('btn.save') : t('btn.post');
     const qty = $('#f-qty'), cur = qty.value || '1';
