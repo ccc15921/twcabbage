@@ -213,7 +213,17 @@
       <label class="field"><span class="field-label" data-i18n="it.msg">想說的話</span>
         <textarea id="it-msg-in" maxlength="100" rows="2"></textarea>
       </label>
-      <label class="tk-check"><input type="checkbox" id="it-agree" required><span data-i18n="it.agree">我已閱讀並同意免責聲明</span></label>
+      <fieldset class="tk-agree">
+        <legend data-i18n="agree.title">免責聲明</legend>
+        <ol class="tk-agree-list">
+          <li data-i18n="agree.1"></li>
+          <li data-i18n="agree.2"></li>
+          <li data-i18n="agree.3"></li>
+          <li data-i18n="agree.4"></li>
+          <li data-i18n="agree.5"></li>
+        </ol>
+        <label class="tk-check"><input type="checkbox" id="it-agree" required><span data-i18n="it.agree">我已閱讀並同意免責聲明</span></label>
+      </fieldset>
       <p class="dlg-msg" id="it-msg" hidden></p>
       <div class="del-actions">
         <button type="button" class="btn ghost" id="it-cancel" data-i18n="rp.cancel">取消</button>
@@ -225,7 +235,7 @@
   <script src="js/vendor/supabase.js"></script>
   <script src="js/cloud.js?v=20261027a"></script>
   <script src="js/expo2027.js?v=20261127i"></script>
-  <script src="js/tickets.js?v=20261130a"></script>
+  <script src="js/tickets.js?v=20261130b"></script>
   <script src="js/totop.js"></script>
 </body>
 </html>
