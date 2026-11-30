@@ -736,6 +736,13 @@ dialog.tk-dlg .state p { margin: 4px 0; }
 .tk-rule { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--pink-faint); font-size: .85rem; font-weight: 700; color: var(--accent-text); }
 .tk-card.hidden-post { border-style: dashed; opacity: .7; }
 .tk-report-row { display: flex; justify-content: flex-end; }
+.tk-int-row { display: flex; align-items: center; gap: 10px; }
+.tkpage .tag.tk-int-done { background: var(--green-soft); }
+.tk-ints { padding: 8px 10px; border-radius: 10px; background: var(--pink-faint); font-size: .85rem; }
+.tk-ints summary { cursor: pointer; font-weight: 800; color: var(--accent-text); }
+.tk-ints ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; overflow-wrap: anywhere; }
+.tk-ints li { padding-top: 6px; border-top: 1px dashed var(--line); }
+.tk-ints .set-note { margin: 6px 0 0; }
 .tk-reported { font-size: .72rem; color: var(--ink-soft); }
 .ad-reports { list-style: none; margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--pink-faint); font-size: .82rem; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .adpage .tk-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }

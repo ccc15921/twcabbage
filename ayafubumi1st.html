@@ -111,7 +111,7 @@
           <label class="field"><span class="field-label" data-i18n="f.qty">張數</span>
             <select id="f-qty"></select>
           </label>
-          <label class="field"><span class="field-label" data-i18n="f.contact">聯絡方式（僅登入者看得到）</span>
+          <label class="field"><span class="field-label" data-i18n="f.contact">聯絡方式（僅你與管理員看得到）</span>
             <input type="text" id="f-contact" maxlength="100" required data-i18n-ph="f.contact.ph">
             <small class="field-hint" data-i18n="f.contact.hint">請勿留手機號碼／Email，建議以 Discord／X 為主。</small>
           </label>
@@ -198,9 +198,33 @@
     </div>
   </dialog>
 
+  <dialog id="interest-dlg" class="dlg" aria-labelledby="it-title">
+    <form method="dialog"><button class="lb-close" aria-label="×">×</button></form>
+    <h2 id="it-title" data-i18n="it.title">登記意願</h2>
+    <p data-i18n="it.desc"></p>
+    <form id="interest-form">
+      <label class="field"><span class="field-label" data-i18n="it.nick">暱稱</span>
+        <input type="text" id="it-nick" maxlength="24" required>
+      </label>
+      <label class="field"><span class="field-label" data-i18n="it.contact">聯絡方式</span>
+        <input type="text" id="it-contact" maxlength="100" required data-i18n-ph="f.contact.ph">
+        <small class="field-hint" data-i18n="f.contact.hint"></small>
+      </label>
+      <label class="field"><span class="field-label" data-i18n="it.msg">想說的話</span>
+        <textarea id="it-msg-in" maxlength="100" rows="2"></textarea>
+      </label>
+      <label class="tk-check"><input type="checkbox" id="it-agree" required><span data-i18n="it.agree">我已閱讀並同意免責聲明</span></label>
+      <p class="dlg-msg" id="it-msg" hidden></p>
+      <div class="del-actions">
+        <button type="button" class="btn ghost" id="it-cancel" data-i18n="rp.cancel">取消</button>
+        <button type="submit" class="btn" id="it-send" data-i18n="it.send">送出意願</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="js/vendor/supabase.js"></script>
   <script src="js/cloud.js?v=20261027a"></script>
-  <script src="js/tickets.js?v=20261127h"></script>
+  <script src="js/tickets.js?v=20261130a"></script>
   <script src="js/totop.js"></script>
 </body>
 </html>

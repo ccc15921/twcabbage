@@ -43,6 +43,7 @@
       <dl class="tk-info">${info}</dl>
       ${p.note ? `<p class="tk-note">${esc(p.note)}</p>` : ''}
       <ul class="ad-reports">${reports}</ul>
+      ${(p.interests || []).length ? `<details class="tk-ints"><summary>🙋 ${p.interests.length} 個意願登記</summary><ul>${p.interests.map(i => `<li><b>${esc(i.nickname)}</b>　${esc(i.contact)}${i.message ? `<br><span class="muted">${esc(i.message)}</span>` : ''} <small class="muted">${esc(fmt(i.at))}</small></li>`).join('')}</ul></details>` : ''}
       <div class="tk-tools">
         <button type="button" class="btn ghost small" data-act="dismiss">檢舉不成立（恢復）</button>
         <button type="button" class="btn ghost small" data-act="hide">${p.hidden ? '取消隱藏' : '先隱藏'}</button>
