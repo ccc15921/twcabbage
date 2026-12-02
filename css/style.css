@@ -818,3 +818,6 @@ a.tk-card.ev-post:hover { border-color: var(--pink); }
 .sum-table th, .sum-table td { padding: 5px 8px; border-bottom: 1px dashed var(--line); text-align: left; }
 .sum-table th { color: var(--ink-soft); font-weight: 700; }
 .sum-table td.n, .sum-table th.n { text-align: right; white-space: nowrap; }
+.sum-table .tag { font-size: .72rem; padding: 1px 6px; }
+.int-filter { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--ink-soft); cursor: pointer; }
+.tk-admin-int { margin: 0; padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--line); font-size: .82rem; font-weight: 700; color: var(--ink-soft); }

@@ -56,7 +56,7 @@
       'card.qtyv': n => `${n} 張`,
       'card.contact': '我的聯絡方式', 'card.contactLogin': '登入後可登記意願',
       'it.btn': '我有意願', 'it.done': '已登記意願', 'it.cancel': '撤回', 'it.cancelConfirm': '要撤回對這篇的意願登記嗎？',
-      'it.count': n => `收到 ${n} 個意願`, 'it.none': '還沒有人登記意願。', 'it.list': '登記意願的人（只有你與管理員看得到）',
+      'it.count': n => `收到 ${n} 個意願`, 'it.adminCount': n => `管理員檢視：這篇收到 ${n} 個意願登記`, 'it.none': '還沒有人登記意願。', 'it.list': '登記意願的人（只有你與管理員看得到）',
       'it.title': '登記意願', 'it.desc': '你的暱稱與聯絡方式只有投稿者與管理員看得到，投稿者會自行決定要聯絡誰，不一定會回覆。',
       'it.nick': '暱稱（最多 24 字）', 'it.contact': '聯絡方式', 'it.msg': '想說的話（選填，最多 100 字，例：我有 Day1 S 區可以換）',
       'it.send': '送出意願', 'it.sending': '送出中…', 'it.ok': '已登記，投稿者會自行與你聯絡。', 'it.failed': '登記失敗，請稍後再試。',
@@ -112,7 +112,7 @@
       'card.qtyv': n => `${n} 枚`,
       'card.contact': '自分の連絡先', 'card.contactLogin': 'ログインすると希望を登録できます',
       'it.btn': '希望する', 'it.done': '希望を登録済み', 'it.cancel': '取り消す', 'it.cancelConfirm': 'この投稿への希望登録を取り消しますか？',
-      'it.count': n => `${n} 件の希望`, 'it.none': 'まだ希望者はいません。', 'it.list': '希望者（あなたと管理者にだけ表示）',
+      'it.count': n => `${n} 件の希望`, 'it.adminCount': n => `管理者表示：この投稿の希望登録 ${n} 件`, 'it.none': 'まだ希望者はいません。', 'it.list': '希望者（あなたと管理者にだけ表示）',
       'it.title': '希望を登録', 'it.desc': 'ニックネームと連絡先は投稿者と管理者にだけ表示されます。連絡する相手は投稿者が選ぶため、返信がない場合もあります。',
       'it.nick': 'ニックネーム（24文字まで）', 'it.contact': '連絡先', 'it.msg': 'ひとこと（任意・100文字まで 例：Day1 S席と交換できます）',
       'it.send': '希望を送る', 'it.sending': '送信中…', 'it.ok': '登録しました。投稿者からの連絡をお待ちください。', 'it.failed': '登録に失敗しました。しばらくしてからお試しください。',
@@ -150,7 +150,7 @@
   let lang = detectLang();
   const t = (k, ...a) => { const v = I18N[lang][k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
 
-  const state = { posts: [], postCount: null, contacts: {}, interests: [], reported: new Set(), interesting: null, reporting: null, user: null, filter: 'all', day: 'all', hideDone: localStorage.getItem('mio-ticket-hidedone') === '1', editing: null, loaded: false, failed: false };
+  const state = { posts: [], postCount: null, contacts: {}, interests: [], isAdmin: false, adminCounts: {}, reported: new Set(), interesting: null, reporting: null, user: null, filter: 'all', day: 'all', hideDone: localStorage.getItem('mio-ticket-hidedone') === '1', editing: null, loaded: false, failed: false };
   let client = null;
 
   /* ---------------- 資料 ---------------- */
@@ -161,18 +161,26 @@
     if (error) { console.warn('[tickets] load failed', error); state.failed = true; }
     else { state.failed = false; state.posts = data || []; }
     state.loaded = true;
-    state.reported = new Set(); state.contacts = {}; state.interests = []; state.postCount = null;
+    state.reported = new Set(); state.contacts = {}; state.interests = []; state.postCount = null; state.isAdmin = false; state.adminCounts = {};
     if (state.user) {
-      const [r, c, pc, it] = await Promise.all([
+      const [r, c, pc, it, adm] = await Promise.all([
         client.from('ticket_reports').select('post_id'),
         client.rpc('ticket_my_contacts'),                    // 自己貼文的聯絡方式（別人的讀不到）
         client.from('ticket_posts').select('id', { count: 'exact', head: true }).eq('user_id', state.user.id),   // 自己所有活動的投稿數（限制提醒用）
         client.from('ticket_interests').select('id,post_id,user_id,nickname,contact,message,created_at').order('created_at'),  // RLS：只回傳自己登記的＋自己貼文收到的
+        client.rpc('ticket_is_admin'),
       ]);
       if (!r.error) state.reported = new Set((r.data || []).map(x => x.post_id));
       if (!c.error) (c.data || []).forEach(x => { state.contacts[x.id] = x.contact; });
       if (!it.error) state.interests = it.data || [];
       state.postCount = pc.error ? null : pc.count;
+      // 管理員：每篇貼文的意願登記人數（只有人數；supabase/009_admin_interests.sql）
+      if (!adm.error && adm.data) {
+        state.isAdmin = true;
+        const ac = await client.rpc('ticket_admin_interest_counts', { p_event: EV.id });
+        if (ac.error) { console.warn('[tickets] admin interest counts failed (supabase/009 已執行？)', ac.error); state.adminCounts = null; }
+        else (ac.data || []).forEach(x => { state.adminCounts[x.post_id] = x.n; });
+      }
     }
     render();
   }
@@ -210,6 +218,8 @@
         <summary>🙋 ${esc(t('it.count', got.length))}</summary>
         ${got.length ? `<p class="set-note">${esc(t('it.list'))}</p><ul>${got.map(i => `<li><b>${esc(i.nickname)}</b>　${esc(i.contact)}${i.message ? `<br><span class="muted">${esc(i.message)}</span>` : ''}<small class="muted"> ${esc(fmtDate(i.created_at))}</small></li>`).join('')}</ul>` : `<p class="muted">${esc(t('it.none'))}</p>`}
       </details>`;
+    const adminInt = state.isAdmin && state.adminCounts && !mine
+      ? `<p class="tk-admin-int">🛡 ${esc(t('it.adminCount', state.adminCounts[p.id] || 0))}</p>` : '';
     const reportBtn = (state.user && !mine) ? (state.reported.has(p.id)
       ? `<span class="tk-reported">${esc(t('card.reported'))}</span>`
       : `<button type="button" class="rk-report" data-act="report">⚑ ${esc(t('card.report'))}</button>`) : '';
@@ -230,6 +240,7 @@
       ${p.note ? `<p class="tk-note">${esc(p.note)}</p>` : ''}
       ${contact}
       ${interest}
+      ${adminInt}
       ${p.hidden && mine ? `<p class="set-warn">${esc(t('card.hidden'))}</p>` : ''}
       ${tools}
       ${reportBtn ? `<div class="tk-report-row">${reportBtn}</div>` : ''}

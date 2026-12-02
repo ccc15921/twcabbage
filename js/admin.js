@@ -11,7 +11,7 @@
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-  let client = null, posts = [], summary = [], busy = false;
+  let client = null, posts = [], summary = [], interestRows = [], busy = false;
 
   function setState(text) {
     $('#ad-state').hidden = !text;
@@ -91,6 +91,20 @@
     }).join('');
   }
 
+  /* ---------- 意願登記彙整：暱稱／活動／意願登記人數（只有人數） ---------- */
+  const EV_NAME = Object.fromEntries(EVENTS);
+  function renderInterests() {
+    const openOnly = $('#int-open').checked;
+    const rows = interestRows.filter(r => !openOnly || (r.status === 'open' && !r.hidden))
+      .sort((a, b) => b.interests - a.interests || String(b.created_at).localeCompare(String(a.created_at)));
+    if (!rows.length) { $('#int-body').innerHTML = '<p class="muted">沒有符合的投稿。</p>'; return; }
+    const total = rows.reduce((s, r) => s + r.interests, 0);
+    $('#int-body').innerHTML = `<p class="muted sum-note">共 ${rows.length} 篇投稿，合計 ${total} 個意願登記。</p>
+      <table class="sum-table"><thead><tr><th>暱稱</th><th>活動</th><th>類型</th><th class="n">意願登記人數</th></tr></thead><tbody>${
+        rows.map(r => `<tr><td>${esc(r.nickname)}${r.status === 'done' ? ' <span class="tag">已完成</span>' : ''}${r.hidden ? ' <span class="tag danger">已隱藏</span>' : ''}</td><td>${esc(EV_NAME[r.event] || r.event)}</td><td>${esc(KIND[r.kind] || r.kind)}</td><td class="n">${r.interests}</td></tr>`).join('')
+      }</tbody></table>`;
+  }
+
   function summaryText() {
     const data = buildSummary(), d = new Date();
     const lines = [`【票況彙整】${fmt(d.toISOString())}`];
@@ -133,6 +147,9 @@
     const sm = await client.rpc('ticket_admin_summary');
     if (sm.error) { console.warn('[admin]', sm.error); summary = []; $('#sum-body').innerHTML = '<p class="state">票況彙整讀取失敗，請確認已執行 supabase/008_admin_summary.sql。</p>'; }
     else { summary = sm.data || []; renderSummary(); }
+    const ints = await client.rpc('ticket_admin_interest_summary');
+    if (ints.error) { console.warn('[admin]', ints.error); interestRows = []; $('#int-body').innerHTML = '<p class="state">意願登記彙整讀取失敗，請確認已執行 supabase/009_admin_interests.sql。</p>'; }
+    else { interestRows = ints.data || []; renderInterests(); }
     render();
   }
 
@@ -181,6 +198,7 @@
   $('#ad-list').addEventListener('click', onClick);
   $('#ad-reload').addEventListener('click', load);
   $('#sum-copy').addEventListener('click', copySummary);
+  $('#int-open').addEventListener('change', renderInterests);
 
   if (window.MioCloud) {
     window.MioCloud.init({ books: {} });
